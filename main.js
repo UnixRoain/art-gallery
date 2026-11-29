@@ -1,57 +1,119 @@
+const LIKE_API_URL = 'https://guangying-gallery.sugary-fern-6493.chatgpt.site/api/likes';
 const IMAGE_EXTENSIONS = /\.(avif|gif|jpe?g|png|webp)$/i;
 const SNAPSHOT = [{
   path: 'images/first-image.png',
   name: 'first-image.png',
   url: './images/first-image.png',
+  uploadedAt: '',
 }];
 
 const gallery = document.querySelector('#gallery');
 const count = document.querySelector('#photo-count');
 const status = document.querySelector('#sync-status');
+const likeStatus = document.querySelector('#like-status');
 const emptyState = document.querySelector('#empty-state');
 const refreshButton = document.querySelector('#refresh-button');
+const sortButtons = [...document.querySelectorAll('[data-sort]')];
 const lightbox = document.querySelector('#lightbox');
 const lightboxImage = document.querySelector('#lightbox-image');
 const lightboxPosition = document.querySelector('#lightbox-position');
 const lightboxCaption = document.querySelector('#lightbox-caption');
+let lightboxLike = document.querySelector('#lightbox-like');
 const previousButton = document.querySelector('#lightbox-prev');
 const nextButton = document.querySelector('#lightbox-next');
 const closeButton = document.querySelector('#lightbox-close');
 
 let photos = [];
-let selectedIndex = 0;
+let selectedPath = '';
+let sortMode = 'recommended';
+let likesReady = false;
+const likes = new Map();
+const pendingLikes = new Set();
 
 function displayName(filename) {
   return filename.replace(IMAGE_EXTENSIONS, '').replace(/[_-]+/g, ' ').trim();
 }
 
 function photoUrl(path) {
-  const encodedPath = path.split('/').map(encodeURIComponent).join('/');
-  return `./${encodedPath}`;
+  return `./${path.split('/').map(encodeURIComponent).join('/')}`;
 }
 
-function imageEntries(paths) {
-  if (!Array.isArray(paths)) throw new Error('图片清单格式不正确');
-  return paths
-    .filter((path) => typeof path === 'string' && path.startsWith('images/') && IMAGE_EXTENSIONS.test(path))
-    .map((path) => ({ path, name: path.split('/').at(-1), url: photoUrl(path) }))
-    .sort((a, b) => a.path.localeCompare(b.path, 'zh-CN', { numeric: true }));
+function imageEntries(entries) {
+  if (!Array.isArray(entries)) throw new Error('图片清单格式不正确');
+  const unique = new Map();
+  for (const entry of entries) {
+    const path = typeof entry === 'string' ? entry : entry?.path;
+    if (typeof path !== 'string' || !path.startsWith('images/') || !IMAGE_EXTENSIONS.test(path)) continue;
+    unique.set(path, {
+      path,
+      name: path.split('/').at(-1),
+      url: photoUrl(path),
+      uploadedAt: typeof entry === 'object' && typeof entry.uploadedAt === 'string' ? entry.uploadedAt : '',
+    });
+  }
+  return [...unique.values()];
+}
+
+function uploadedTime(photo) {
+  const value = Date.parse(photo.uploadedAt);
+  return Number.isFinite(value) ? value : 0;
+}
+
+function likeCount(photo) {
+  return likes.get(photo.path) ?? 0;
+}
+
+function recommendationScore(photo) {
+  const daysOld = Math.max(0, (Date.now() - uploadedTime(photo)) / 86_400_000);
+  return Math.log2(likeCount(photo) + 1) * 4 + 12 * Math.exp(-daysOld / 30);
+}
+
+function sortedPhotos() {
+  return [...photos].sort((a, b) => {
+    if (sortMode === 'likes') {
+      const difference = likeCount(b) - likeCount(a);
+      if (difference) return difference;
+    } else if (sortMode === 'recommended') {
+      const difference = recommendationScore(b) - recommendationScore(a);
+      if (difference) return difference;
+    }
+    return uploadedTime(b) - uploadedTime(a) || a.path.localeCompare(b.path, 'zh-CN', { numeric: true });
+  });
+}
+
+function makeLikeButton(photo, extraClass = '') {
+  const button = document.createElement('button');
+  button.className = `like-button ${extraClass}`.trim();
+  button.type = 'button';
+  button.dataset.likePath = photo.path;
+  button.setAttribute('aria-label', `点赞 ${displayName(photo.name)}，当前 ${likeCount(photo)} 次`);
+  button.disabled = !likesReady || pendingLikes.has(photo.path);
+  const heart = document.createElement('span');
+  heart.setAttribute('aria-hidden', 'true');
+  heart.textContent = '♡';
+  const number = document.createElement('span');
+  number.className = 'like-count';
+  number.textContent = likesReady ? String(likeCount(photo)) : '—';
+  button.append(heart, number);
+  button.addEventListener('click', () => sendLike(photo.path));
+  return button;
 }
 
 function render() {
+  const order = sortedPhotos();
   count.textContent = String(photos.length).padStart(2, '0');
   gallery.replaceChildren();
   emptyState.hidden = photos.length > 0;
 
-  photos.forEach((photo, index) => {
+  order.forEach((photo, index) => {
     const card = document.createElement('article');
     card.className = 'photo-card';
-    const button = document.createElement('button');
-    button.className = 'photo-button';
-    button.type = 'button';
-    button.setAttribute('aria-label', `查看大图：${displayName(photo.name)}`);
-    button.addEventListener('click', () => openPhoto(index));
 
+    const photoButton = document.createElement('button');
+    photoButton.className = 'photo-button';
+    photoButton.type = 'button';
+    photoButton.setAttribute('aria-label', `查看大图：${displayName(photo.name)}`);
+    photoButton.addEventListener('click', () => openPhoto(photo.path));
     const frame = document.createElement('span');
     frame.className = 'photo-frame';
     const image = document.createElement('img');
@@ -60,8 +122,11 @@ function render() {
     image.loading = index < 3 ? 'eager' : 'lazy';
     image.decoding = 'async';
     frame.append(image);
+    photoButton.append(frame);
 
-    const meta = document.createElement('span');
+    const details = document.createElement('div');
+    details.className = 'photo-details';
+    const meta = document.createElement('div');
     meta.className = 'photo-meta';
     const name = document.createElement('span');
     name.className = 'photo-name';
@@ -70,32 +135,95 @@ function render() {
     number.className = 'photo-index';
     number.textContent = String(index + 1).padStart(2, '0');
     meta.append(name, number);
-    button.append(frame, meta);
-    card.append(button);
+    details.append(meta, makeLikeButton(photo));
+    card.append(photoButton, details);
     gallery.append(card);
   });
+  if (lightbox.open) showSelected();
 }
 
 function showSelected() {
-  const photo = photos[selectedIndex];
-  if (!photo) return;
+  const order = sortedPhotos();
+  const index = order.findIndex((photo) => photo.path === selectedPath);
+  if (index < 0) {
+    lightbox.close();
+    return;
+  }
+  const photo = order[index];
   lightboxImage.src = photo.url;
   lightboxImage.alt = displayName(photo.name);
   lightboxCaption.textContent = displayName(photo.name);
-  lightboxPosition.textContent = `${String(selectedIndex + 1).padStart(2, '0')} / ${String(photos.length).padStart(2, '0')}`;
-  previousButton.disabled = selectedIndex === 0;
-  nextButton.disabled = selectedIndex === photos.length - 1;
+  lightboxPosition.textContent = `${String(index + 1).padStart(2, '0')} / ${String(order.length).padStart(2, '0')}`;
+  previousButton.disabled = index === 0;
+  nextButton.disabled = index === order.length - 1;
+  const likeButton = makeLikeButton(photo, 'lightbox-like');
+  lightboxLike.replaceWith(likeButton);
+  lightboxLike = likeButton;
 }
 
-function openPhoto(index) {
-  selectedIndex = index;
+function openPhoto(path) {
+  selectedPath = path;
   showSelected();
   lightbox.showModal();
 }
 
 function movePhoto(offset) {
-  selectedIndex = Math.min(Math.max(selectedIndex + offset, 0), photos.length - 1);
+  const order = sortedPhotos();
+  const index = order.findIndex((photo) => photo.path === selectedPath);
+  selectedPath = order[Math.min(Math.max(index + offset, 0), order.length - 1)].path;
   showSelected();
+}
+
+async function loadLikes() {
+  if (!LIKE_API_URL) {
+    likesReady = false;
+    likeStatus.textContent = '点赞服务尚未连接';
+    render();
+    return;
+  }
+  try {
+    const response = await fetch(LIKE_API_URL, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`点赞服务 ${response.status}`);
+    const data = await response.json();
+    if (!data || typeof data.counts !== 'object') throw new Error('点赞数据格式不正确');
+    likes.clear();
+    for (const photo of photos) {
+      const value = data.counts[photo.path];
+      likes.set(photo.path, Number.isSafeInteger(value) && value >= 0 ? value : 0);
+    }
+    likesReady = true;
+    likeStatus.textContent = '喜欢的作品，可以多次点赞';
+  } catch (error) {
+    likesReady = false;
+    likeStatus.textContent = '点赞服务暂不可用';
+    console.warn('Failed to load likes:', error);
+  }
+  render();
+}
+
+async function sendLike(path) {
+  if (!likesReady || pendingLikes.has(path)) return;
+  pendingLikes.add(path);
+  likeStatus.textContent = '正在记录点赞…';
+  render();
+  try {
+    const response = await fetch(LIKE_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: path }),
+    });
+    if (!response.ok) throw new Error(`点赞服务 ${response.status}`);
+    const data = await response.json();
+    if (data.id !== path || !Number.isSafeInteger(data.count) || data.count < 0) throw new Error('点赞结果格式不正确');
+    likes.set(path, data.count);
+    likeStatus.textContent = '点赞成功，还可以继续点赞';
+  } catch (error) {
+    likeStatus.textContent = '点赞失败，请重试';
+    console.warn('Failed to like photo:', error);
+  } finally {
+    pendingLikes.delete(path);
+    render();
+  }
 }
 
 async function refresh() {
@@ -112,10 +240,20 @@ async function refresh() {
     status.textContent = '暂时无法读取图片清单，显示上次保存的作品';
     console.warn('Gallery refresh failed:', error);
   } finally {
+    await loadLikes();
     refreshButton.disabled = false;
   }
 }
 
+sortButtons.forEach((button) => button.addEventListener('click', () => {
+  sortMode = button.dataset.sort;
+  sortButtons.forEach((option) => {
+    const active = option === button;
+    option.classList.toggle('is-active', active);
+    option.setAttribute('aria-pressed', String(active));
+  });
+  render();
+}));
 previousButton.addEventListener('click', () => movePhoto(-1));
 nextButton.addEventListener('click', () => movePhoto(1));
 closeButton.addEventListener('click', () => lightbox.close());
@@ -131,4 +269,3 @@ refreshButton.addEventListener('click', refresh);
 photos = SNAPSHOT;
 render();
 refresh();
-
