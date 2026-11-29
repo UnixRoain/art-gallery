@@ -2,7 +2,7 @@ import { cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { resolve, relative, join, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const project = fileURLToPath(new URL('.', import.meta.url));
+const project = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const source = resolve(project, process.argv[2] ?? '.');
 const output = resolve(project, process.argv[3] ?? '_site');
 const imageTypes = new Set(['.avif', '.gif', '.jpeg', '.jpg', '.png', '.webp']);
