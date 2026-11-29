@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101b20" />
+    <meta name="description" content="一个从 GitHub 图片文件夹自动更新的个人影像画廊。" />
+    <title>光影之间 · 私人影像馆</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <div class="site-shell">
+      <header class="topbar">
+        <a class="brand" href="#top" aria-label="光影之间，返回顶部">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span>光影之间</span>
+        </a>
+        <nav aria-label="主导航">
+          <a href="#collection">作品</a>
+          <a href="https://github.com/UnixRoain/art-gallery/tree/main/images" target="_blank" rel="noopener noreferrer">图片仓库</a>
+        </nav>
+      </header>
+
+      <main id="top">
+        <section class="intro" aria-labelledby="page-title">
+          <div class="eyebrow"><span class="eyebrow-line"></span> PERSONAL IMAGE ARCHIVE</div>
+          <div class="intro-layout">
+            <div>
+              <h1 id="page-title">把值得停留的<br /><em>瞬间</em>，留在这里。</h1>
+              <p class="intro-copy">一座慢慢生长的私人影像馆。每一张照片，都是一次重新看见。</p>
+            </div>
+            <div class="intro-aside">
+              <span class="asterisk" aria-hidden="true">✳</span>
+              <p>COLLECTED MOMENTS<br />AN OPEN-ENDED STORY</p>
+            </div>
+          </div>
+          <div class="intro-bottom">
+            <span>SCROLL TO EXPLORE</span>
+            <span class="vertical-line" aria-hidden="true"></span>
+          </div>
+        </section>
+
+        <section class="collection" id="collection" aria-labelledby="collection-title">
+          <div class="section-heading">
+            <div>
+              <p class="section-kicker">THE COLLECTION</p>
+              <h2 id="collection-title">影像收藏 <span class="count" id="photo-count" aria-live="polite">01</span></h2>
+            </div>
+            <div class="section-actions">
+              <span class="sync-status" id="sync-status" role="status">正在读取最新作品…</span>
+              <button id="refresh-button" class="refresh-button" type="button" aria-label="刷新作品">刷新</button>
+            </div>
+          </div>
+          <div class="gallery" id="gallery" aria-live="polite"></div>
+          <div class="empty-state" id="empty-state" hidden>
+            <span class="empty-symbol" aria-hidden="true">✳</span>
+            <h3>等待第一张作品</h3>
+            <p>把图片上传到 GitHub 仓库的 <code>images/</code> 文件夹，这里就会自动出现。</p>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <span>光影之间</span>
+        <span>一个持续更新的影像收藏</span>
+        <a href="#top">回到顶部</a>
+      </footer>
+    </div>
+
+    <dialog class="lightbox" id="lightbox" aria-label="图片大图浏览">
+      <div class="lightbox-toolbar">
+        <span id="lightbox-position"></span>
+        <button id="lightbox-close" type="button" aria-label="关闭大图">关闭</button>
+      </div>
+      <div class="lightbox-stage">
+        <button class="lightbox-nav" id="lightbox-prev" type="button" aria-label="上一张">‹</button>
+        <img id="lightbox-image" alt="" />
+        <button class="lightbox-nav" id="lightbox-next" type="button" aria-label="下一张">›</button>
+      </div>
+      <div class="lightbox-caption" id="lightbox-caption"></div>
+    </dialog>
+  </body>
+</html>
+
