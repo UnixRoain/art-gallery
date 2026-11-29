@@ -1,10 +1,3 @@
-const SOURCE = {
-  owner: 'UnixRoain',
-  repository: 'art-gallery',
-  branch: 'main',
-  folder: 'images',
-};
-
 const IMAGE_EXTENSIONS = /\.(avif|gif|jpe?g|png|webp)$/i;
 const SNAPSHOT = [{
   path: 'images/first-image.png',
@@ -34,15 +27,14 @@ function displayName(filename) {
 
 function photoUrl(path) {
   const encodedPath = path.split('/').map(encodeURIComponent).join('/');
-  return `https://raw.githubusercontent.com/${SOURCE.owner}/${SOURCE.repository}/${SOURCE.branch}/${encodedPath}`;
+  return `./${encodedPath}`;
 }
 
-function imageEntries(tree) {
-  if (!Array.isArray(tree)) return [];
-  const folderPrefix = `${SOURCE.folder}/`;
-  return tree
-    .filter((item) => item.type === 'blob' && item.path.startsWith(folderPrefix) && IMAGE_EXTENSIONS.test(item.path))
-    .map((item) => ({ path: item.path, name: item.path.split('/').at(-1), url: photoUrl(item.path) }))
+function imageEntries(paths) {
+  if (!Array.isArray(paths)) throw new Error('图片清单格式不正确');
+  return paths
+    .filter((path) => typeof path === 'string' && path.startsWith('images/') && IMAGE_EXTENSIONS.test(path))
+    .map((path) => ({ path, name: path.split('/').at(-1), url: photoUrl(path) }))
     .sort((a, b) => a.path.localeCompare(b.path, 'zh-CN', { numeric: true }));
 }
 
@@ -110,19 +102,14 @@ async function refresh() {
   refreshButton.disabled = true;
   status.textContent = '正在读取最新作品…';
   try {
-    const url = `https://api.github.com/repos/${SOURCE.owner}/${SOURCE.repository}/git/trees/${encodeURIComponent(SOURCE.branch)}?recursive=1`;
-    const response = await fetch(url, {
-      headers: { Accept: 'application/vnd.github+json' },
-      cache: 'no-store',
-    });
-    if (!response.ok) throw new Error(`GitHub API ${response.status}`);
+    const response = await fetch(`./photos.json?v=${Date.now()}`, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`图片清单 ${response.status}`);
     const data = await response.json();
-    if (data.truncated) throw new Error('GitHub 返回的文件列表不完整');
-    photos = imageEntries(data.tree);
+    photos = imageEntries(data.images);
     render();
     status.textContent = `已同步 · ${photos.length} 张作品`;
   } catch (error) {
-    status.textContent = '暂时无法连接 GitHub，显示上次保存的作品';
+    status.textContent = '暂时无法读取图片清单，显示上次保存的作品';
     console.warn('Gallery refresh failed:', error);
   } finally {
     refreshButton.disabled = false;

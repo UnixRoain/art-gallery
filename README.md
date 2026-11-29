@@ -1,21 +1,26 @@
 # 光影之间 · 图片画廊
 
-一个从公开 GitHub 仓库自动读取图片的静态网页。打开网页时，它会读取 `images/` 中的图片并显示总数。
+GitHub Pages 图片画廊：[unixroain.github.io/art-gallery](https://unixroain.github.io/art-gallery/)。上传图片到公开仓库 `UnixRoain/art-gallery` 的 `images/` 文件夹后，GitHub Actions 会重新生成图片清单并发布网页。每次打开网页，它会读取最新清单，展示图片和总数。
 
 ## 添加图片
 
 1. 打开 [images 文件夹](https://github.com/UnixRoain/art-gallery/tree/main/images)。
 2. 选择 **Add file → Upload files**，上传 JPG、JPEG、PNG、WebP、GIF 或 AVIF 图片并提交。
-3. 重新打开网页，或按网页上的“刷新”。新图片和数量会自动出现。
+3. 等待 GitHub Pages 发布完成后，重新打开网页，或按网页上的“刷新”。图片及数量会从生成的清单自动读取。
 
-支持 `images/` 中的子文件夹。显示顺序按文件路径自然排序；可以用 `01-标题.jpg` 这样的文件名控制顺序与图片标题。
+支持在 `images/` 中使用子文件夹。显示顺序按文件路径自然排序；可用 `01-标题.jpg` 这样的文件名控制顺序与显示标题。
 
-网页通过 GitHub 公共 API 读取文件列表，因此仓库需要保持公开。若遇到 GitHub API 请求频率限制或网络错误，页面会显示同步提示，并保留随页面发布的首张图片。
+网页通过 `photos.json` 读取图片清单，避免 GitHub 公共 API 的请求频率限制。图片仓库保持公开；连接异常时，网页会继续显示随站点发布的首张图片并提示同步失败。
 
-## 项目文件
+## 本地预览
 
-- `index.html`、`style.css`、`main.js`：网页源码。
-- `images/`：上传图片的指定文件夹。
-- `main.js` 顶部的 `SOURCE`：GitHub 用户名、仓库、分支和图片文件夹配置。
+从项目目录启动本地预览：
 
-本地预览可以用任意静态 HTTP 服务，以仓库根目录为站点根目录。
+```powershell
+node preview.mjs
+```
+
+然后打开 `http://127.0.0.1:4173`。
+
+本地 `dist/` 是网页预览源码，`build-gallery.mjs` 根据 `images/` 生成图片清单。GitHub 仓库根目录存放同一网页源码，并由 `.github/workflows/pages.yml` 发布。
+
