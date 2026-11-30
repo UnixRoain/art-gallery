@@ -59,7 +59,7 @@
             <div class="sort-options" role="group" aria-label="图片排序方式">
               <button type="button" class="sort-option is-active" data-sort="recommended" aria-pressed="true">推荐排序</button>
               <button type="button" class="sort-option" data-sort="recent" aria-pressed="false">时间</button>
-              <button type="button" class="sort-option" data-sort="likes" aria-pressed="false">点赞</button>
+              <button type="button" class="sort-option" data-sort="views" aria-pressed="false">浏览量</button>
             </div>
             <span class="like-status" id="like-status" role="status"></span>
           </div>
@@ -91,6 +91,7 @@
       </div>
       <div class="lightbox-footer">
         <div class="lightbox-caption" id="lightbox-caption"></div>
+        <span class="view-count" id="lightbox-views">浏览 —</span>
         <button class="like-button" id="lightbox-like" type="button" aria-label="点赞当前图片"><span aria-hidden="true">♡</span><span class="like-count">0</span></button>
       </div>
     </dialog>

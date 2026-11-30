@@ -1,4 +1,5 @@
 const LIKE_API_URL = 'https://guangying-gallery.sugary-fern-6493.chatgpt.site/api/likes';
+const VIEW_API_URL = 'https://guangying-gallery.sugary-fern-6493.chatgpt.site/api/views';
 const IMAGE_EXTENSIONS = /\.(avif|gif|jpe?g|png|webp)$/i;
 const SNAPSHOT = [{
   path: 'images/first-image.png',
@@ -18,6 +19,7 @@ const lightbox = document.querySelector('#lightbox');
 const lightboxImage = document.querySelector('#lightbox-image');
 const lightboxPosition = document.querySelector('#lightbox-position');
 const lightboxCaption = document.querySelector('#lightbox-caption');
+const lightboxViews = document.querySelector('#lightbox-views');
 let lightboxLike = document.querySelector('#lightbox-like');
 const previousButton = document.querySelector('#lightbox-prev');
 const nextButton = document.querySelector('#lightbox-next');
@@ -27,7 +29,9 @@ let photos = [];
 let selectedPath = '';
 let sortMode = 'recommended';
 let likesReady = false;
+let viewsReady = false;
 const likes = new Map();
+const views = new Map();
 const pendingLikes = new Set();
 
 function displayName(filename) {
@@ -63,18 +67,17 @@ function likeCount(photo) {
   return likes.get(photo.path) ?? 0;
 }
 
-function recommendationScore(photo) {
-  const daysOld = Math.max(0, (Date.now() - uploadedTime(photo)) / 86_400_000);
-  return Math.log2(likeCount(photo) + 1) * 4 + 12 * Math.exp(-daysOld / 30);
+function viewCount(photo) {
+  return views.get(photo.path) ?? 0;
 }
 
 function sortedPhotos() {
   return [...photos].sort((a, b) => {
-    if (sortMode === 'likes') {
-      const difference = likeCount(b) - likeCount(a);
+    if (sortMode === 'views') {
+      const difference = viewCount(b) - viewCount(a);
       if (difference) return difference;
     } else if (sortMode === 'recommended') {
-      const difference = recommendationScore(b) - recommendationScore(a);
+      const difference = likeCount(b) - likeCount(a);
       if (difference) return difference;
     }
     return uploadedTime(b) - uploadedTime(a) || a.path.localeCompare(b.path, 'zh-CN', { numeric: true });
@@ -97,6 +100,13 @@ function makeLikeButton(photo, extraClass = '') {
   button.append(heart, number);
   button.addEventListener('click', () => sendLike(photo.path));
   return button;
+}
+
+function makeViewCount(photo) {
+  const label = document.createElement('span');
+  label.className = 'view-count';
+  label.textContent = `浏览 ${viewsReady ? viewCount(photo) : '—'}`;
+  return label;
 }
 
 function render() {
@@ -135,7 +145,7 @@ function render() {
     number.className = 'photo-index';
     number.textContent = String(index + 1).padStart(2, '0');
     meta.append(name, number);
-    details.append(meta, makeLikeButton(photo));
+    details.append(meta, makeViewCount(photo), makeLikeButton(photo));
     card.append(photoButton, details);
     gallery.append(card);
   });
@@ -153,6 +163,7 @@ function showSelected() {
   lightboxImage.src = photo.url;
   lightboxImage.alt = displayName(photo.name);
   lightboxCaption.textContent = displayName(photo.name);
+  lightboxViews.textContent = `浏览 ${viewsReady ? viewCount(photo) : '—'}`;
   lightboxPosition.textContent = `${String(index + 1).padStart(2, '0')} / ${String(order.length).padStart(2, '0')}`;
   previousButton.disabled = index === 0;
   nextButton.disabled = index === order.length - 1;
@@ -165,6 +176,7 @@ function openPhoto(path) {
   selectedPath = path;
   showSelected();
   lightbox.showModal();
+  recordView(path);
 }
 
 function movePhoto(offset) {
@@ -174,9 +186,10 @@ function movePhoto(offset) {
   showSelected();
 }
 
-async function loadLikes() {
+async function loadMetrics() {
   if (!LIKE_API_URL) {
     likesReady = false;
+    viewsReady = false;
     likeStatus.textContent = '点赞服务尚未连接';
     render();
     return;
@@ -185,20 +198,43 @@ async function loadLikes() {
     const response = await fetch(LIKE_API_URL, { cache: 'no-store' });
     if (!response.ok) throw new Error(`点赞服务 ${response.status}`);
     const data = await response.json();
-    if (!data || typeof data.counts !== 'object') throw new Error('点赞数据格式不正确');
+    if (!data || typeof data.counts !== 'object' || typeof data.views !== 'object') throw new Error('计数数据格式不正确');
     likes.clear();
+    views.clear();
     for (const photo of photos) {
-      const value = data.counts[photo.path];
-      likes.set(photo.path, Number.isSafeInteger(value) && value >= 0 ? value : 0);
+      const likeValue = data.counts[photo.path];
+      const viewValue = data.views[photo.path];
+      likes.set(photo.path, Number.isSafeInteger(likeValue) && likeValue >= 0 ? likeValue : 0);
+      views.set(photo.path, Number.isSafeInteger(viewValue) && viewValue >= 0 ? viewValue : 0);
     }
     likesReady = true;
+    viewsReady = true;
     likeStatus.textContent = '喜欢的作品，可以多次点赞';
   } catch (error) {
     likesReady = false;
-    likeStatus.textContent = '点赞服务暂不可用';
-    console.warn('Failed to load likes:', error);
+    viewsReady = false;
+    likeStatus.textContent = '计数服务暂不可用';
+    console.warn('Failed to load gallery counts:', error);
   }
   render();
+}
+
+async function recordView(path) {
+  try {
+    const response = await fetch(VIEW_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: path }),
+    });
+    if (!response.ok) throw new Error(`浏览量服务 ${response.status}`);
+    const data = await response.json();
+    if (data.id !== path || !Number.isSafeInteger(data.count) || data.count < 0) throw new Error('浏览量结果格式不正确');
+    views.set(path, Math.max(viewCount({ path }), data.count));
+    viewsReady = true;
+    render();
+  } catch (error) {
+    console.warn('Failed to record view:', error);
+  }
 }
 
 async function sendLike(path) {
@@ -240,7 +276,7 @@ async function refresh() {
     status.textContent = '暂时无法读取图片清单，显示上次保存的作品';
     console.warn('Gallery refresh failed:', error);
   } finally {
-    await loadLikes();
+    await loadMetrics();
     refreshButton.disabled = false;
   }
 }

@@ -72,6 +72,7 @@ h2 { margin: 0; font-size: clamp(30px, 3vw, 47px); letter-spacing: .08em; }
 .photo-index { color: var(--accent); font-size: 13px; letter-spacing: .08em; }
 .photo-details { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 15px; }
 .photo-details .photo-meta { min-width: 0; flex: 1; margin-top: 0; }
+.view-count { color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .like-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-width: 64px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; font-variant-numeric: tabular-nums; transition: color .2s, border-color .2s, transform .2s; }
 .like-button span:first-child { color: var(--accent); font-size: 20px; line-height: 1; }
 .like-button:hover { color: var(--text); border-color: var(--accent); transform: translateY(-1px); }
@@ -115,6 +116,7 @@ h2 { margin: 0; font-size: clamp(30px, 3vw, 47px); letter-spacing: .08em; }
   .like-status { text-align: left; min-height: 20px; }
   .gallery { grid-template-columns: 1fr; gap: 36px; }
   .photo-frame { aspect-ratio: 4 / 5; }
+  .photo-details { gap: 10px; }
   .footer { padding-inline: 6%; flex-wrap: wrap; }
   .footer span:nth-child(2) { display: none; }
   .lightbox { padding: 12px; }
